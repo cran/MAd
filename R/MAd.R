@@ -97,13 +97,6 @@ summary.mareg <- function(object, digits = 3,...) {
   #return(round(model, digits))
 }
 
-print.summary.mareg <- function(x, digits=3,...) {
-  cat("\n Model Results:", "", "\n", "\n")
-  printCoefmat(x$coef, signif.stars = TRUE)
-  cat("\n Heterogeneity & Fit:", "", "\n" ,"\n")
-  print(round(x$fit,digits))
-  invisible(x)
-}
 
 
 # formula based function for meta-regression 
@@ -126,11 +119,11 @@ mareg.default <- function(formula, var, data, method = "REML",
     terms <- attr(mf, "terms")
     yi <- model.response(mf)
     vi <- model.extract(mf, "var")
-    mods <- model.matrix(terms, mf, contrasts)
+    mods <- model.matrix(terms, mf)
     intercept <- which(colnames(mods) == "(Intercept)")
-    if(length(intercept > 0)) mods <- mods[ , -intercept]
+    if(length(intercept) > 0) mods <- mods[ , -intercept, drop = FALSE]
     model0 <- metafor::rma(yi=yi, vi=vi, method=method, ...)
-    model <- metafor::rma(yi,vi=vi,mods=mods, method=method, ...)
+    model <- if (ncol(mods) == 0L) model0 else metafor::rma(yi,vi=vi,mods=mods, method=method, ...)
     predictors <- colnames(mods)
     model$out <- with(model, list(estimate=b, se=se, z=zval, ci.l=ci.lb,
       ci.u=ci.ub,  "Pr(>|z|)"=pval, predictors=predictors))
@@ -648,7 +641,7 @@ compute_gs <- function(d, var.d, n.1, n.2, data) {
   j <- 1-(3/(4*df-1))
   meta$g <- j*d
   meta$var.g <- j^2*var.d
-  meta$se.g <- sqrt(var.d)
+  meta$se.g <- sqrt(meta$var.g)
   return(meta)
 }
 
@@ -753,7 +746,7 @@ aggs2 <- function(es, n.1, n.2, cor = 0.5)  {
   n.2 <- mean(n.2)
   N_ES <- length(es)
   # corr.mat <- matrix(rep(cor, N_ES^2), nrow = N_ES)
-  corr.mat <- if (is.matrix(cor)==TRUE) cor  else matrix(rep(N_ES, N_ES^2), nrow = N_ES)
+  corr.mat <- if (is.matrix(cor)==TRUE) cor  else matrix(rep(cor, N_ES^2), nrow = N_ES)
   diag(corr.mat) <- 1
   es1es2 <- cbind(es) %*% es
   PSI <- (1/n.1 + 1/n.2)*corr.mat + 0.5*es1es2*corr.mat^2/(n.2)
@@ -808,14 +801,14 @@ agg1 <- function (id,  es, var, n.1, n.2, cor = 0.5, mod = NULL, data)
     st <- unique(id)
     um <- unique(mod)
     out <- data.frame(id = rep(st, rep(length(um), length(st))),
-                      mod <- rep(um, length(st)))
+                      mod = rep(um, length(st)))
     for (i in 1:length(st)) {
       for (j in 1:length(um)) {
         ro <- (i - 1) * length(um) + j
         m1 <- match(id, st[i], nomatch = 0)
         m2 <- match(mod, um[j], nomatch = 0)
         num <- sum(m1 * m2)
-        out$g1[ro] <- ifelse(num == 0, NA, aggs1(es = es[id == st[i] & mod == um[j]], 
+        out$es1[ro] <- ifelse(num == 0, NA, aggs1(es = es[id == st[i] & mod == um[j]], 
                                                  n.1 = n.1[id == st[i] & mod == um[j]], 
                                                  n.2 = n.2[id == st[i] & mod == um[j]], cor)[1])
         out$var1[ro] <- ifelse(num == 0, NA, data$var1[id == st[i] & mod == um[j]])
@@ -974,6 +967,10 @@ agg <- function(id, es, var, n.1=NULL, n.2=NULL, method="BHHR", cor = .50, mod=N
       if(method=="BHHR"){
         out <- aggB(id=id, es=es, var=var, cor, data)
       } else  stop("method must be either 'GO1', 'GO2', or 'BHHR'")
+  yi_col <- if (method == "GO1") "es1" else if (method == "GO2") "es2" else "es"
+  vi_col <- if (method == "GO1") "var1" else if (method == "GO2") "var2" else "var"
+  attr(out, "yi.names") <- yi_col
+  attr(out, "vi.names") <- vi_col
   return(out)
 }
 
@@ -1077,7 +1074,7 @@ omni <-  function(g, var, data, type="weighted", method = "random") {
   wi.tau <- 1/var.tau  # Random effects weights
   wiTi.tau <- wi.tau*g
   wiTi2.tau <- wi.tau*(g)^2
-  k <- length(!is.na(g)) # number of studies
+  # k already computed via sum(!is.na(g)) above
   df <- k-1 
   sum.wi <- sum(wi, na.rm=TRUE)  # used to calculate omnibus
   sum.wiTi <- sum(wiTi, na.rm=TRUE)  # used to calculate omnibus
@@ -1390,7 +1387,7 @@ macatC <- function(x1, x2, g, var, mod, data,  method= "random", type= "post.hoc
   #   p-value, and 95% confidence intervals. 
   call <- match.call()
   mf <- match.call(expand.dots = FALSE)
-  args <- match(c("x1", "x.2", "g", "var", "mod", "data"),
+  args <- match(c("x1", "x2", "g", "var", "mod", "data"),
   names(mf), 0)
   mf <- mf[c(1, args)]
   mf$drop.unused.levels <- TRUE
@@ -1505,8 +1502,8 @@ plotcon <- function(g, var, mod, data, method= "random", modname=NULL,
     m1 <- mareg(g~as.numeric(mod), var=var.g, method="FE", data=data)
     #preds <- predict(dat)
     #preds <- as.data.frame(unclass(preds))
-    congraph <- ggplot2::ggplot(data=data,ggplot2::aes(x=mod, y=g, size=1/var.g), na.rm=TRUE) +
-                  ggplot2::geom_point(alpha=.7) +   
+    congraph <- ggplot2::ggplot(data=data,ggplot2::aes(x=mod, y=g, size=1/var.g)) +
+                  ggplot2::geom_point(alpha=.7, na.rm=TRUE) +
                   ggplot2::geom_abline(intercept=m1$b[1], slope=m1$b[2]) + 
                   ggplot2::expand_limits(x = 0) +
                   ggplot2::xlab(modname) + ggplot2::ylab("Effect Size") +  
@@ -1518,8 +1515,8 @@ plotcon <- function(g, var, mod, data, method= "random", modname=NULL,
     m1 <- mareg(g~as.numeric(mod), var=var.g, method="REML", data=data)
     #preds <- predict(dat)
     #preds <- as.data.frame(unclass(preds))
-    congraph <- ggplot2::ggplot(data=data,ggplot2::aes(x=mod, y=g, size=1/var.g), na.rm=TRUE) +
-      ggplot2::geom_point(alpha=.7) +   
+    congraph <- ggplot2::ggplot(data=data,ggplot2::aes(x=mod, y=g, size=1/var.g)) +
+      ggplot2::geom_point(alpha=.7, na.rm=TRUE) +
       ggplot2::geom_abline(intercept=m1$b[1], slope=m1$b[2]) + 
       ggplot2::expand_limits(x = 0) +
       ggplot2::xlab(modname) + ggplot2::ylab("Effect Size") +  
@@ -1571,9 +1568,9 @@ plotcat <- function(g, var, mod, data,  modname=NULL,  title=NULL, ...) {
   m$mod <- as.character(m$mod)
   compl<-!is.na(m$mod)
   meta<-m[compl,]
-  catmod <- ggplot2::ggplot(meta,  ggplot2::aes(factor(mod), g, weight = 1/var.g), na.rm=TRUE) + 
+  catmod <- ggplot2::ggplot(meta,  ggplot2::aes(factor(mod), g, weight = 1/var.g)) + 
     ggplot2::geom_boxplot(ggplot2::aes(weight = 1/var.g), outlier.size=2,na.rm=TRUE) + 
-    ggplot2::geom_jitter(ggplot2::aes(shape=factor(mod), size=1/var.g), alpha=.25) + 
+    ggplot2::geom_jitter(ggplot2::aes(shape=factor(mod), size=1/var.g), alpha=.25, na.rm=TRUE) +
     ggplot2::geom_point(ggplot2::aes(x=factor(mod),y=wmean(g, weights= 1/var.g, na.rm=TRUE)),shape = 23, 
                size = 3)+
     ggplot2::xlab(modname) + 
@@ -2081,235 +2078,6 @@ atten <- function (g, xx, yy, data) {
 
 # 3.18.10 internal for GUI: convert to factor
 
-facts <- function(meta, mod) {
-  meta[,mod] <- factor(meta[,mod])
-  return(meta)
-}
-
-
-##=== Preliminary Steps ===##
-
-# Import data into R:
-# 1. Save main data file (excel or spss) to .csv [e.g.,  see save options in excel]
-# 2. Import .csv file into R by setting the working directory to the location of 
-#    your data file,  e.g.:
-#    setwd("C:/Users/User/Documents/TA Meta-Analy/Horvath_2009/ANALYSIS/12-10-09") 
-#    and then import data,  e.g.:
-#    data <- read.csv("Alliance_1-30-10.csv", header=TRUE, na.strings="") 
-
-##==== Data Manipulation ====##
-
-
-# set numeric variables to numeric, e.g.:
-# df$g <- as.numeric(as.character(df$g))
-
-# set categorical variables to factors or character,  e.g.:
-# df$id <- as.character(df$id)
-
-# fix data with errors in factor names, requires car package,e.g.:
-# library(car)
-# df$outcome3 <- recode(df$outcome2, 'c("?",  "adherence", "compliance", "depression", 
-#                         "depression ", "wellbeing", "work", "GAS")="Other"; 
-#                         c("GSI", "SCL", "BSI")="SCL"; c("dropout")="Dropout"; 
-#                         else= "Other"')    
-
-##============ COMPUTATIONS TO CALCULATE EFFECT SIZES ================##
-
-# Formulas for computing d, var(d), g (bias removed from d), and var(g)
-# in designs with independent groups.
-# Section 12.3.1 & Table 12.1 (Cooper et al., 2009; pp. 226-228)
-
-# Computing d and g, independent groups
-# (12.3.1) Study reported: 
-# m.1 (post-test mean of treatment), m.2 (post-test mean of comparison),
-# sd.1 (treatment standard deviation at post-test), sd.2 (comparison 
-# standard deviation at post-test), n.1 (treatment), n.2 (comparison/control).
-
-d_to_g <- function(d, var.d, n.1, n.2) {
-  df<- (n.1+n.2)-2
-  j<-1-(3/(4*df-1))
-  g<-j*d
-  var.g<-j^2*var.d
-  out<-cbind(g, var.g)
-  return(out)
-}
-
-mean_to_d <- function(m.1,m.2,sd.1,sd.2,n.1, n.2) {
-  s.within<-sqrt(((n.1-1)*sd.1^2+(n.2-1)*sd.2^2)/(n.1+n.2-2))
-  d<-(m.1-m.2)/s.within
-  var.d<-(n.1+n.2)/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var.d)
-  return(out)
-}
-
-# (1) Study reported: 
-# m.1 (post-test mean of treatment), m.2 (post-test mean of comparison),
-# s.pooled (pooled standard deviation), n.1 (treatment), 
-# n.2 (comparison/control).
-
-mean_to_d2 <- function(m.1,m.2,s.pooled,n.1, n.2) {
-  d<-(m.1-m.2)/s.pooled
-  var_d<-(n.1+n.2)/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-# (2) Study reported: 
-# t (t-test value of treatment v comparison), n.1 (treatment),
-# n.2 (comparison/control).
-
-t_to_d <- function(t, n.1, n.2) {
-  d<-t*sqrt((n.1+n.2)/(n.1*n.2))
-  var_d<-(n.1+n.2)/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-# (3) Study reported: 
-# f (F-test value of treatment v comparison), n.1 (treatment),
-# n.2 (comparison/control).
-
-
-f_to_d <- function(f,n.1, n.2) {
-  d<-sqrt(f*(n.1+n.2)/(n.1*n.2))
-  var_d<-(n.1+n.2)/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-# (4) Study reported: 
-# p-value (for ONE-tailed test), n.1 (treatment), n.2 (comparison/control).
-
-p_to_d1 <- function(p, n.1, n.2) {
-  pxtwo<-p*2
-  df<-(n.1+n.2)-2  
-  TINV<-qt((1-pxtwo/2),df)
-  d<-TINV*sqrt((n.1+n.2)/(n.1*n.2))
-  var_d<-(n.1+n.2)/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-# (5) Study reported: 
-# p-value (for TWO-tailed test), n.1 (treatment), n.2 (comparison/control).
-
-p_to_d2 <- function(p, n.1, n.2) {
-  df<-(n.1+n.2)-2  
-  TINV<-qt((1-p/2),df)
-  d<-TINV*sqrt((n.1+n.2)/(n.1*n.2))
-  var_d<-(n.1+n.2)/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-# rtod converts Pearson r to Cohen's d (also retains (N-1)/N).
-r_to_d <- function(r, N) { 2*r*sqrt((N-1)/(N*(1-r^2)))*abs(r)/r    }
-
-# Formulas for computing d and var(d) in designs with independent groups
-# using ANCOVA. Section 12.3.3 & Table 12.3 (Cooper et al., 2009; pp. 228-230).
-
-# Computing d and g from ANCOVA
-# (12.3.3) Study reported: 
-# m.1.adj (adjusted mean of treatment from ANCOVA),
-# m.2.adj (adjusted mean of comparison/control from ANCOVA),
-# sd.adj (adjusted standard deviation), n.1 (treatment),
-# n.2 (comparison/control), R (covariate outcome correlation or multiple
-# correlation), q (number of covariates).
-
-ancova_to_d1 <- function(m.1.adj,m.2.adj,sd.adj,n.1, n.2, R, q) {
-  s.within<-sd.adj/sqrt(1-R^2)
-  d<-(m.1.adj-m.2.adj)/s.within
-  var_d<-((n.1+n.2)*(1-R^2))/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-
-# Table 12.3 (1) Study reported: 
-# m.1.adj (adjusted mean of treatment from ANCOVA),
-# m.2.adj (adjusted mean of comparison/control from ANCOVA),
-# s.pooled (pooled standard deviation), n.1 (treatment), 
-# n.2 (comparison/control), R (covariate outcome correlation or multiple
-# correlation), q (number of covariates).
-
-ancova_to_d2 <- function(m.1.adj, m.2.adj, s.pooled, n.1, n.2, R, q) {
-  d<-(m.1.adj-m.2.adj)/s.pooled
-  var_d<-((n.1+n.2)*(1-R^2))/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-# (2) Study reported: 
-# t (t-test value from ANCOVA), n.1 (treatment),
-# n.2 (comparison/control), R (covariate outcome correlation or multiple
-# correlation), q (number of covariates).
-
-tt.ancova_to_d <- function(t, n.1, n.2, R, q) {
-  d<-t*sqrt((n.1+n.2)/(n.1*n.2))*sqrt(1-R^2)
-  var_d<-((n.1+n.2)*(1-R^2))/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-# (3) Study reported: 
-# f (F-test value from ANCOVA), n.1 (treatment),
-# n.2 (comparison/control),R (covariate outcome correlation or multiple
-# correlation), q (number of covariates).
-
-f.ancova_to_d<-function(f,n.1, n.2, R, q) {
-  d<-sqrt(f*(n.1+n.2)/(n.1*n.2))*sqrt(1-R^2)
-  var_d<-((n.1+n.2)*(1-R^2))/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-# (4) Study reported: 
-# p-value (for ONE-tailed test, from ANCOVA), n.1 (treatment), 
-# n.2 (comparison/control), R (covariate outcome correlation or multiple
-# correlation), q (number of covariates).
-
-p.ancova_to_d1 <- function(p, n.1, n.2, R, q) {
-  pxtwo<-p*2
-  df<-(n.1+n.2)-2  
-  TINV<-qt((1-pxtwo/2),df)
-  d<-TINV*sqrt((n.1+n.2)/(n.1*n.2))*sqrt(1-R^2)
-  var_d<-((n.1+n.2)*(1-R^2))/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-# (5) Study reported: 
-# p-value (for TWO-tailed test, from ANCOVA), n.1 (treatment), 
-# n.2 (comparison/control), R (covariate outcome correlation or multiple
-# correlation), q (number of covariates).
-
-p.ancova_to_d2 <- function(p, n.1, n.2, R, q) {
-  df<-(n.1+n.2)-2  
-  TINV<-qt((1-p/2),df)
-  d<-TINV*sqrt((n.1+n.2)/(n.1*n.2))*sqrt(1-R^2)
-  var_d<-((n.1+n.2)*(1-R^2))/(n.1*n.2)+ (d^2)/(2*(n.1+n.2))
-  out<-cbind(d,var_d)
-  return(out)
-}
-
-# computing d from odds ratio
-
-or_to_d <- function(or) {
-  lor <- log(or)
-  d <- lor*sqrt(3)/pi
-  out <- cbind(lor, d)
-  return(out)
-}  
-
-# computing d from log odds ratio
-
-lor_to_d <- function(lor, var.lor) {
-  d <- lor*sqrt(3)/pi
-  var.d <- 3*var.lor/pi^2
-  out <- cbind(d, var.d)
-  return(out)
-}  
-
 # compute or from proportions
 
 prop_to_or <- function(p1, p2, n.ab, n.cd) {
@@ -2334,61 +2102,6 @@ prop_to_d <-function(p1, p2, n.ab, n.cd) {
 # (B = # tmt failure; D = # non-tmt failure) and the sample size
 # for each group (n.1 & n.2 respectively):
 
-fail_to_d <- function(B, D, n.1, n.0) {
-  A <- n.1 - B  # tmt success
-  B <- B        # tmt failure
-  C <- n.0 - D  # non-tmt success
-  D <- D        # non-tmt failure
-  p1 <- A/n.1   # proportion 1 
-  p2 <- C/n.0   # proportion 2
-  n.ab <-  A+B  # n of A+B
-  n.cd <-  C+D  # n of C+D        
-  or <- (p1 * (1 - p2))/(p2 * (1 - p1))  # odds ratio
-  lor <- log(or)  # log odds ratio
-  var.lor <-  1/A + 1/B + 1/C + 1/D  # variance of log odds ratio
-  #var.lor <- 1/(n.ab*p1*(1-p1))+1/(n.cd*p2*(1-p2))
-  d <- lor * sqrt(3)/pi  # conversion to d
-  var.d <- 3 * var.lor/pi^2  # variance of d
-  out <- cbind(or, lor, var.lor, d, var.d)
-  return(out)
-}
-
-# Formulas for computing r in designs with independent groups. 
-# Section 12.4 & Table 12.4 (Cooper et al., 2009; pp. 231-234).
-
-# (1) Study reported: 
-# t (t-test value of differences between 2 groups), n (total sample size)
-
-r_from_t <- function(t, n) {
-  r <- sqrt((t^2)/(t^2 + n-2))
-  var_r <- ((1-r^2)^2)/(n-1)
-  out <- cbind(r, var_r)
-  return(out)
-}
-
-# Converting d (mean difference) to r where n.tmt = n.comparison 
-# (Section 12.5.4; pp. 234)
-
-r_from_d <- function(d,  var.d,  a=4) {
-  r <- d/sqrt((d^2) + a)
-  var_r <- (a^2*var.d)/(d^2 + a)^3
-  out <- cbind(r, var_r)
-  return(out)
-}
-
-# Converting d to r where n.tmt (not) = n.comparison (Section 12.5.4; pp. 234)
-
-r_from_d1 <- function(d,  n.1, n.2,  var.d) {
-  a <- ((n.1 + n.2)^2)/(n.1*n.2)
-  r <- d/sqrt((d^2) + a)
-  var_r <- (a^2*var.d)/(d^2 + a)^3
-  out <- cbind(r, var_r)
-  return(out)
-  }
-
-# Converting Chi-squared statistic with 1 df to r
-
-r_from_chi <- function(chi.sq,  n) sqrt(chi.sq/n)
 
 ##============ COMPUTING EFFECT SIZE ESTIMATE ==============##
 
@@ -2420,7 +2133,7 @@ MeanDiffg <- function(meta, d = meta$d, var.d = meta$var.d, n.1= meta$n.1,
   meta$j <- 1-(3/(4*meta$df-1))
   meta$g <- meta$j*d
   meta$var.g <- meta$j^2*var.d
-  meta$se.g <- sqrt(meta$var.d)
+  meta$se.g <- sqrt(meta$var.g)
   meta$df <-NULL 
   meta$j <-NULL  
   return(meta)
@@ -2809,7 +2522,7 @@ CatCompf <- function(meta,  mod, x1, x2,  method= "post.hoc1") {
     U.95ci <- g + 1.96*sqrt(var)
     fit <- data.frame(g, var, p.value, L.95ci, U.95ci)
     names(fit) <- c("diff", "var.diff",  
-                    "p", "CI.lower", "CI.lower" )
+                    "p", "CI.lower", "CI.upper" )
   }
   if (method == "planned") {  # planned comparison (a priori)
    df <- 2-1
@@ -2819,7 +2532,7 @@ CatCompf <- function(meta,  mod, x1, x2,  method= "post.hoc1") {
    U.95ci <- g + 1.96*sqrt(var)
    fit <- data.frame(g, var, p.value, L.95ci, U.95ci)
    names(fit) <- c("diff", "var.diff",  
-                   "p", "CI.lower", "CI.lower" )
+                   "p", "CI.lower", "CI.upper" )
   }
   return(fit) 
 }
@@ -2992,7 +2705,7 @@ CatCompr <- function(meta,  mod, x1, x2,  method= "post.hoc1") {
     U.95ci <- g + 1.96*sqrt(var)
     fit <- data.frame(g, var, p.value, L.95ci, U.95ci)
       names(fit) <- c("diff", "var.diff",  
-      "p", "CI.lower", "CI.lower" )
+      "p", "CI.lower", "CI.upper" )
   }
   if (method == "planned") {  # planned comparison (a priori)
    df <- 2-1
@@ -3002,7 +2715,7 @@ CatCompr <- function(meta,  mod, x1, x2,  method= "post.hoc1") {
    U.95ci <- g + 1.96*sqrt(var)
    fit <- data.frame(g, var, p.value, L.95ci, U.95ci)
    names(fit) <- c("diff", "var.diff",  
-   "p", "CI.lower", "CI.lower" )
+   "p", "CI.lower", "CI.upper" )
   }
   return(fit) 
 }

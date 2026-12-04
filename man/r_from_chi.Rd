@@ -39,7 +39,7 @@ r_from_chi(chi.sq, n)
 }
 \author{AC Del Re & William T. Hoyt
 
-Maintainer: AC Del Re \email{acdelre@gmail.com}
+Maintainer: AC Del Re \email{stats@acdelre.com}
 }
 \keyword{ arith }
 

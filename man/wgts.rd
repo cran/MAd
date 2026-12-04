@@ -17,6 +17,6 @@ wgts(g, var.g, data)
 }
 \author{ AC Del Re & William T. Hoyt
 
-Maintainer: AC Del Re \email{acdelre@gmail.com}
+Maintainer: AC Del Re \email{stats@acdelre.com}
 }
 \keyword{data}

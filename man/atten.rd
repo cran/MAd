@@ -21,7 +21,7 @@ atten(g, xx, yy, data)
 }
 \author{AC Del Re & William T. Hoyt
 
-Maintainer: AC Del Re \email{acdelre@gmail.com}
+Maintainer: AC Del Re \email{stats@acdelre.com}
 }
 \references{Hunter, J. E., Schmidt, F. L. (2004). \emph{Methods of meta-analysis} (2nd edition). Thousand Oaks, CA: Sage. 
 }

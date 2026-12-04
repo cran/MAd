@@ -22,7 +22,7 @@ r_from_d1(d, n.1, n.2, var.d)
 }
 \author{ AC Del Re & William T. Hoyt
 
-Maintainer: AC Del Re \email{acdelre@gmail.com}
+Maintainer: AC Del Re \email{stats@acdelre.com}
 }
 \seealso{
 \code{\link{d_to_g}},

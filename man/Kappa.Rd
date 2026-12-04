@@ -18,7 +18,7 @@ Kappa(rater1, rater2)
 }
 \author{AC Del Re & William T. Hoyt
 
-Maintainer: AC Del Re \email{acdelre@gmail.com}
+Maintainer: AC Del Re \email{stats@acdelre.com}
 }
 \examples{
 # sample data

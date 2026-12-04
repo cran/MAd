@@ -1,27 +1,37 @@
 Package: MAd
 Type: Package
 Title: Meta-Analysis with Mean Differences
-Version: 0.8-3
-Date: 2022-08-07
+Version: 0.8-4
+Date: 2026-12-03
 Authors@R: c(person(given = "AC",
               family = "Del Re",
               role = c("aut", "cre"),
-              email = "acdelre@gmail.com",
+              email = "stats@acdelre.com",
               comment = c(ORCID = "0000-0002-9571-7623")),
              person(given = "William",
               family = "Hoyt",
               role = "aut",
               comment = c(ORCID = "0000-0003-4324-5676")))
-Maintainer: AC Del Re <acdelre@gmail.com>
-Description: A collection of functions for conducting a meta-analysis with mean differences data.  It uses recommended procedures as	described in The 	Handbook of Research Synthesis and Meta-Analysis	(Cooper, Hedges, & Valentine, 2009). 
-Depends: R (>= 2.10.1)
+Description: Functions for conducting a meta-analysis with mean differences
+    data following recommended procedures in The Handbook of Research Synthesis
+    and Meta-Analysis (Cooper, Hedges, & Valentine, 2009), including automated
+    within-study aggregation of dependent effect sizes via Borenstein, Hedges,
+    Higgins, and Rothstein (2009) and Gleser and Olkin (1994, 2009) methods,
+    fixed- and random-effects omnibus models, categorical and continuous
+    moderator analyses, and meta-regression plots. Companion interactive
+    courses and the point-and-click 'InPress' Quarto manuscript and
+    meta-analysis studio are available at <https://acdelre.com/inpress.html>
+    and <https://acdelre.com/meta-analysis.html>.
+Depends: R (>= 3.5.0)
 Suggests: metafor, ggplot2
 License: GPL (>= 2)
 Encoding: UTF-8
-URL: https://www.acdelre.com
+URL: https://acdelre.com/inpress.html,
+        https://acdelre.com/meta-analysis.html, https://acdelre.com/
 NeedsCompilation: no
-Packaged: 2022-08-06 22:10:17 UTC; acdel
-Author: AC Del Re [aut, cre] (<https://orcid.org/0000-0002-9571-7623>),
-  William Hoyt [aut] (<https://orcid.org/0000-0003-4324-5676>)
+Packaged: 2026-12-03 17:29:24 UTC; acdel
+Author: AC Del Re [aut, cre] (ORCID: <https://orcid.org/0000-0002-9571-7623>),
+  William Hoyt [aut] (ORCID: <https://orcid.org/0000-0003-4324-5676>)
+Maintainer: AC Del Re <stats@acdelre.com>
 Repository: CRAN
-Date/Publication: 2022-08-06 22:40:02 UTC
+Date/Publication: 2026-12-04 14:50:29 UTC

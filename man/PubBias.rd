@@ -7,7 +7,7 @@
 PubBias(data)
 }
 \arguments{
- \item{data}{\code{data.frame} having been analyzed by the \code{weights} function with id and z.score (standardized z-value). 
+ \item{data}{\code{data.frame} having been analyzed by the \code{wgts} function with id and z.score (standardized z-value). 
 }
 }
 \value{
@@ -18,11 +18,11 @@ PubBias(data)
 }
 \author{ AC Del Re & William T. Hoyt
 
-Maintainer: AC Del Re \email{acdelre@gmail.com}
+Maintainer: AC Del Re \email{stats@acdelre.com}
 }
 \references{Sutton, A. J. (2009). Publication bias. In H. Cooper, L. V. Hedges, & J. C. Valentine (Eds.), \emph{The handbook of research synthesis and meta analysis} (pp. 435-452). New York: Russell Sage Foundation.
 }
 \seealso{
-\code{\link{weights}}
+\code{\link{wgts}}
 }
 \keyword{ data }

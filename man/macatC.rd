@@ -44,7 +44,7 @@ Shadish & Haddock (2009). Analyzing effect sizes: Fixed-effects models. In H. Co
 }
 \author{AC Del Re & William T. Hoyt
 
-Maintainer: AC Del Re \email{acdelre@gmail.com}
+Maintainer: AC Del Re \email{stats@acdelre.com}
 }
 \seealso{
 \code{\link{macat}},
